@@ -1,5 +1,5 @@
 "use client";
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect } from "react";
 import { getGame1Tasks, submitGame1, submitGame1Only, Task, Game1Result, PlayerProfile } from "@/lib/api";
 import { TaskCard } from "@/components/ui/TaskCard";
 import { RecorderButton } from "@/components/RecorderButton";
@@ -18,7 +18,7 @@ export function Game1Panel({ player, onLevelUp }: Game1PanelProps) {
   const [loading, setLoading] = useState(false);
   const [loadingMode, setLoadingMode] = useState<"evaluate" | "save" | null>(null);
   const [error, setError] = useState("");
-  const pendingBlobRef = useRef<Blob | null>(null);
+  const [pendingBlob, setPendingBlob] = useState<Blob | null>(null);
 
   useEffect(() => {
     getGame1Tasks().then((r) => setTasks(r.tasks)).catch(() => setError("Không tải được danh sách bài"));
@@ -26,14 +26,13 @@ export function Game1Panel({ player, onLevelUp }: Game1PanelProps) {
 
   // RecorderButton gọi callback này khi có audio — lưu blob chờ user chọn mode
   const handleRecordingComplete = (blob: Blob) => {
-    pendingBlobRef.current = blob;
+    setPendingBlob(blob);
     setResult(null);
     setError("");
   };
 
   const handleSubmit = async (mode: "evaluate" | "save") => {
-    const blob = pendingBlobRef.current;
-    if (!blob) return;
+    if (!pendingBlob) return;
 
     setLoading(true);
     setLoadingMode(mode);
@@ -42,11 +41,11 @@ export function Game1Panel({ player, onLevelUp }: Game1PanelProps) {
 
     try {
       const res = mode === "evaluate"
-        ? await submitGame1(player.player_id, index, blob)
-        : await submitGame1Only(player.player_id, index, blob);
+        ? await submitGame1(player.player_id, index, pendingBlob)
+        : await submitGame1Only(player.player_id, index, pendingBlob);
 
       setResult(res);
-      pendingBlobRef.current = null;
+      setPendingBlob(null);
       if (res.new_level > player.level) onLevelUp(res.new_level);
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : "Lỗi nộp bài");
@@ -65,7 +64,6 @@ export function Game1Panel({ player, onLevelUp }: Game1PanelProps) {
   }
 
   const task = tasks[index];
-  const hasBlob = !!pendingBlobRef.current;
 
   return (
     <div className="space-y-6 max-w-xl mx-auto">
@@ -78,16 +76,16 @@ export function Game1Panel({ player, onLevelUp }: Game1PanelProps) {
         task={task}
         index={index}
         total={tasks.length}
-        onPrev={() => { setIndex((i) => i - 1); setResult(null); pendingBlobRef.current = null; }}
-        onNext={() => { setIndex((i) => i + 1); setResult(null); pendingBlobRef.current = null; }}
-        onJump={(i) => { setIndex(i); setResult(null); pendingBlobRef.current = null; }}
+        onPrev={() => { setIndex((i) => i - 1); setResult(null); setPendingBlob(null); }}
+        onNext={() => { setIndex((i) => i + 1); setResult(null); setPendingBlob(null); }}
+        onJump={(i) => { setIndex(i); setResult(null); setPendingBlob(null); }}
       />
 
       <Card glass className="p-6 space-y-4">
         <RecorderButton onRecordingComplete={handleRecordingComplete} disabled={loading} />
 
         {/* 2 nút submit — chỉ hiện sau khi có recording */}
-        {hasBlob && !loading && (
+        {pendingBlob && !loading && (
           <div className="grid grid-cols-2 gap-3 pt-2">
             <button
               onClick={() => handleSubmit("save")}
