@@ -1,6 +1,6 @@
 "use client";
-import { useState, useEffect } from "react";
-import { getGame1Tasks, submitGame1, Task, Game1Result, PlayerProfile } from "@/lib/api";
+import { useState, useEffect, useRef } from "react";
+import { getGame1Tasks, submitGame1, submitGame1Only, Task, Game1Result, PlayerProfile } from "@/lib/api";
 import { TaskCard } from "@/components/ui/TaskCard";
 import { RecorderButton } from "@/components/RecorderButton";
 import { ScoreDisplay } from "@/components/ui/ScoreDisplay";
@@ -16,24 +16,43 @@ export function Game1Panel({ player, onLevelUp }: Game1PanelProps) {
   const [index, setIndex] = useState(0);
   const [result, setResult] = useState<Game1Result | null>(null);
   const [loading, setLoading] = useState(false);
+  const [loadingMode, setLoadingMode] = useState<"evaluate" | "save" | null>(null);
   const [error, setError] = useState("");
+  const pendingBlobRef = useRef<Blob | null>(null);
 
   useEffect(() => {
     getGame1Tasks().then((r) => setTasks(r.tasks)).catch(() => setError("Không tải được danh sách bài"));
   }, []);
 
-  const handleRecordingComplete = async (blob: Blob) => {
-    setLoading(true);
+  // RecorderButton gọi callback này khi có audio — lưu blob chờ user chọn mode
+  const handleRecordingComplete = (blob: Blob) => {
+    pendingBlobRef.current = blob;
     setResult(null);
     setError("");
+  };
+
+  const handleSubmit = async (mode: "evaluate" | "save") => {
+    const blob = pendingBlobRef.current;
+    if (!blob) return;
+
+    setLoading(true);
+    setLoadingMode(mode);
+    setResult(null);
+    setError("");
+
     try {
-      const res = await submitGame1(player.player_id, index, blob);
+      const res = mode === "evaluate"
+        ? await submitGame1(player.player_id, index, blob)
+        : await submitGame1Only(player.player_id, index, blob);
+
       setResult(res);
+      pendingBlobRef.current = null;
       if (res.new_level > player.level) onLevelUp(res.new_level);
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : "Lỗi nộp bài");
     } finally {
       setLoading(false);
+      setLoadingMode(null);
     }
   };
 
@@ -46,6 +65,7 @@ export function Game1Panel({ player, onLevelUp }: Game1PanelProps) {
   }
 
   const task = tasks[index];
+  const hasBlob = !!pendingBlobRef.current;
 
   return (
     <div className="space-y-6 max-w-xl mx-auto">
@@ -58,16 +78,42 @@ export function Game1Panel({ player, onLevelUp }: Game1PanelProps) {
         task={task}
         index={index}
         total={tasks.length}
-        onPrev={() => { setIndex((i) => i - 1); setResult(null); }}
-        onNext={() => { setIndex((i) => i + 1); setResult(null); }}
-        onJump={(i) => { setIndex(i); setResult(null); }}
+        onPrev={() => { setIndex((i) => i - 1); setResult(null); pendingBlobRef.current = null; }}
+        onNext={() => { setIndex((i) => i + 1); setResult(null); pendingBlobRef.current = null; }}
+        onJump={(i) => { setIndex(i); setResult(null); pendingBlobRef.current = null; }}
       />
 
-      <Card glass className="p-6">
+      <Card glass className="p-6 space-y-4">
         <RecorderButton onRecordingComplete={handleRecordingComplete} disabled={loading} />
+
+        {/* 2 nút submit — chỉ hiện sau khi có recording */}
+        {hasBlob && !loading && (
+          <div className="grid grid-cols-2 gap-3 pt-2">
+            <button
+              onClick={() => handleSubmit("save")}
+              className="flex flex-col items-center gap-1 px-4 py-3 rounded-xl bg-emerald-600/20 hover:bg-emerald-600/30 border border-emerald-500/30 text-emerald-300 transition"
+            >
+              <span className="text-lg">💾</span>
+              <span className="text-sm font-semibold">Nộp bài</span>
+              <span className="text-xs text-emerald-400/70">Lưu nhanh, không chấm điểm</span>
+            </button>
+
+            <button
+              onClick={() => handleSubmit("evaluate")}
+              className="flex flex-col items-center gap-1 px-4 py-3 rounded-xl bg-indigo-600/20 hover:bg-indigo-600/30 border border-indigo-500/30 text-indigo-300 transition"
+            >
+              <span className="text-lg">🤖</span>
+              <span className="text-sm font-semibold">Nộp & Đánh giá</span>
+              <span className="text-xs text-indigo-400/70">Gemini AI chấm điểm</span>
+            </button>
+          </div>
+        )}
+
         {loading && (
-          <p className="text-center text-sm text-indigo-400 mt-4 animate-pulse">
-            ⏳ Đang phân tích giọng nói qua Gemini AI...
+          <p className="text-center text-sm text-indigo-400 animate-pulse">
+            {loadingMode === "evaluate"
+              ? "⏳ Đang phân tích qua Gemini AI..."
+              : "💾 Đang lưu bài..."}
           </p>
         )}
       </Card>
@@ -79,12 +125,19 @@ export function Game1Panel({ player, onLevelUp }: Game1PanelProps) {
       )}
 
       {result && (
-        <ScoreDisplay
-          score={result.score}
-          newLevel={result.new_level}
-          recognizedText={result.recognized_text}
-          targetText={result.target_text}
-        />
+        result.evaluated ? (
+          <ScoreDisplay
+            score={result.score}
+            newLevel={result.new_level}
+            recognizedText={result.recognized_text ?? undefined}
+            targetText={result.target_text}
+          />
+        ) : (
+          <div className="p-4 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-center">
+            <p className="text-emerald-400 font-semibold">✅ Đã lưu thành công!</p>
+            <p className="text-slate-400 text-sm mt-1">Cảm ơn bạn đã đóng góp dữ liệu tiếng Lào</p>
+          </div>
+        )
       )}
     </div>
   );

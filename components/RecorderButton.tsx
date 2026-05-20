@@ -17,7 +17,7 @@ export function RecorderButton({ onRecordingComplete, disabled }: RecorderButton
   const handleSubmit = () => {
     if (audioBlob) {
       onRecordingComplete(audioBlob);
-      reset();
+      // Không reset ngay — để Game1Panel giữ blob và hiện 2 nút
     }
   };
 

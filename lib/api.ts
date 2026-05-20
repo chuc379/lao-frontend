@@ -43,7 +43,7 @@ export const getGame1Tasks = () =>
 export const getGame2Tasks = () =>
   request<{ tasks: Task[] }>("/api/tasks/game2");
 
-// Game 1 - submit audio
+// Game 1 - submit audio + đánh giá Gemini
 export const submitGame1 = async (
   playerId: string,
   taskIndex: number,
@@ -55,6 +55,28 @@ export const submitGame1 = async (
   form.append("audio", audioBlob, "recording.wav");
 
   const res = await fetch(`${BASE_URL}/api/game1/submit`, {
+    method: "POST",
+    body: form,
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({ detail: res.statusText }));
+    throw new Error(err.detail || "Lỗi nộp bài");
+  }
+  return res.json();
+};
+
+// Game 1 - chỉ lưu audio, không đánh giá
+export const submitGame1Only = async (
+  playerId: string,
+  taskIndex: number,
+  audioBlob: Blob
+): Promise<Game1Result> => {
+  const form = new FormData();
+  form.append("player_id", playerId);
+  form.append("task_index", String(taskIndex));
+  form.append("audio", audioBlob, "recording.wav");
+
+  const res = await fetch(`${BASE_URL}/api/game1/submit-only`, {
     method: "POST",
     body: form,
   });
@@ -95,10 +117,11 @@ export interface Task {
 }
 
 export interface Game1Result {
-  recognized_text: string;
+  recognized_text: string | null;
   score: number;
   new_level: number;
   target_text: string;
+  evaluated: boolean;
 }
 
 export interface Game2Result {
