@@ -72,6 +72,32 @@ export function Game2Panel({ player, onLevelUp }: Game2PanelProps) {
       setLoadingSubmit(false);
     }
   };
+  useEffect(() => {
+  if (!result) return;
+
+  // Chỉ tự động nhảy câu nếu chưa phải là câu cuối cùng
+  if (index < tasks.length - 1) {
+    const timer = setTimeout(() => {
+      // Gọi lại logic chuyển câu tương tự hàm handleChangeTask nhưng tăng index lên 1
+      setIndex((i) => i + 1);
+      setResult(null);
+      setTypedText("");
+      setAudioUrl(null);
+      setError("");
+      if (audioRef.current) {
+        audioRef.current.pause();
+        audioRef.current.currentTime = 0;
+      }
+    }, 2500); // Nghe viết có thể chuyển nhanh hơn (2.5 giây) vì UI hiển thị điểm ngắn gọn hơn
+
+    return () => clearTimeout(timer);
+  } else {
+    const timer = setTimeout(() => {
+      alert("🎉 Chúc mừng bạn đã hoàn thành câu hỏi cuối cùng của phần Nghe viết!");
+    }, 500);
+    return () => clearTimeout(timer);
+  }
+}, [result, index, tasks.length]);
 
   if (!tasks.length) {
     return (

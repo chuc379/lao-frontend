@@ -54,6 +54,27 @@ export function Game1Panel({ player, onLevelUp }: Game1PanelProps) {
       setLoadingMode(null);
     }
   };
+  useEffect(() => {
+  if (!result) return;
+
+  // Chỉ tự động nhảy câu nếu chưa phải là câu cuối cùng
+  if (index < tasks.length - 1) {
+    const timer = setTimeout(() => {
+      setIndex((i) => i + 1);
+      setResult(null);
+      setPendingBlob(null);
+      setError("");
+    }, 3000); // Chờ 3 giây để user xem điểm số từ Gemini AI trước khi nhảy câu
+
+    return () => clearTimeout(timer);
+  } else {
+    // Nếu là câu cuối cùng trong danh sách
+    const timer = setTimeout(() => {
+      alert("🎉 Chúc mừng bạn đã hoàn thành câu hỏi cuối cùng của phần Phát âm chuẩn!");
+    }, 500);
+    return () => clearTimeout(timer);
+  }
+}, [result, index, tasks.length]);
 
   if (!tasks.length) {
     return (

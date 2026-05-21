@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useState, useEffect, useRef } from "react";
 import { loginUser, registerUser, PlayerProfile } from "@/lib/api";
 import { Input } from "@/components/ui/Input";
 import { Button } from "@/components/ui/Button";
@@ -11,15 +11,21 @@ interface AuthFormProps {
 
 export function AuthForm({ onSuccess }: AuthFormProps) {
   const [mode, setMode] = useState<"login" | "register">("login");
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
+  
+  // Điền sẵn tài khoản test của bạn vào đây
+  const [email, setEmail] = useState("chuong3@gmail.com"); 
+  const [password, setPassword] = useState("chuong3");
+  
   const [username, setUsername] = useState("");
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
   const [loading, setLoading] = useState(false);
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  // Sử dụng ref để đảm bảo cơ chế tự động submit chỉ chạy duy nhất 1 lần khi render
+  const hasAutoSubmitted = useRef(false);
+
+  const handleSubmit = async (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
     setError("");
     setSuccess("");
     setLoading(true);
@@ -40,6 +46,14 @@ export function AuthForm({ onSuccess }: AuthFormProps) {
     }
   };
 
+  // TỰ ĐỘNG SUBMIT KHI LOAD TRANG
+  useEffect(() => {
+    if (mode === "login" && email && password && !hasAutoSubmitted.current) {
+      hasAutoSubmitted.current = true;
+      handleSubmit();
+    }
+  }, [mode, email, password]);
+
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-950 via-indigo-950 to-slate-950 flex items-center justify-center p-4">
       <div className="w-full max-w-md space-y-6">
@@ -47,7 +61,7 @@ export function AuthForm({ onSuccess }: AuthFormProps) {
         <div className="text-center space-y-2">
           <div className="text-5xl">🇱🇦</div>
           <h1 className="text-3xl font-bold text-white">Lao Language</h1>
-          <p className="text-slate-400 text-sm">Hệ thống học tiếng Lào bằng AI</p>
+          <p className="text-slate-400 text-sm">Hệ thống học tiếng Lào bằng AI [Bản Test Tự Động]</p>
         </div>
 
         <Card glass className="p-6">
@@ -96,13 +110,15 @@ export function AuthForm({ onSuccess }: AuthFormProps) {
             )}
 
             {error && (
-              <p className="text-sm text-red-400 bg-red-500/10 border border-red-500/20 rounded-lg px-3 py-2">
-                ❌ {error}
-              </p>
+              <div className="text-sm text-red-400 bg-red-500/10 border border-red-500/20 rounded-lg px-3 py-2 space-y-1">
+                <p>❌ Đăng nhập tự động thất bại.</p>
+                <p className="text-xs text-red-300/80">Chi tiết: {error}</p>
+              </div>
             )}
-            {success && (
-              <p className="text-sm text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 rounded-lg px-3 py-2">
-                ✅ {success}
+            
+            {loading && (
+              <p className="text-sm text-indigo-400 bg-indigo-500/10 border border-indigo-500/20 rounded-lg px-3 py-2 animate-pulse">
+                ⏳ Đang tự động đăng nhập hệ thống...
               </p>
             )}
 
